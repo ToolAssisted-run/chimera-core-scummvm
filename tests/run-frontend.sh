@@ -10,7 +10,8 @@
 #   with the core's OpenGL: its last picture the reference's too.
 # - Chimera's window, run headless (no display needed): the same project
 #   opened and played through Lua, its last picture compared with the
-#   reference's; and the package's bindings becoming Chimera's defaults.
+#   reference's in the shape the window shows it (4:3); and the package's
+#   bindings becoming Chimera's defaults.
 #
 # The movie clicks through testbed's welcome window into its pixel format
 # test: the mouse's place is the two absolute axes, so a click there is the
@@ -180,8 +181,12 @@ gui() {
 meta() { sed -n "s/^$2=//p" "$work/$1/meta.txt" 2>/dev/null; }
 
 gui gui "$config" "$work/proj/test.chimeraProject" "$frames"
-if [ "$(meta gui status)" = "OK" ] && python3 "$here/compare-pictures.py" "$work/native.last.tga" "$work/gui/last.png" > "$work/gui.pic" 2>&1; then
-	report "window:project" PASS "the project opened in Chimera: after $(meta gui frames) frames, $(meta gui width)x$(meta gui height), the picture is the reference's"
+# The window saves a screenshot in the shape the picture is shown in (Chimera
+# issue 697), and the core shows a game of 200 lines at 4:3
+# (GetDisplayAspectX/Y): testbed's 320x200 is saved 320x240, each row the
+# machine's nearest. chimera-run's screenshots above are the machine's pixels.
+if [ "$(meta gui status)" = "OK" ] && python3 "$here/compare-pictures.py" --shown 4:3 "$work/native.last.tga" "$work/gui/last.png" > "$work/gui.pic" 2>&1; then
+	report "window:project" PASS "the project opened in Chimera: after $(meta gui frames) frames, $(meta gui width)x$(meta gui height), the picture is the reference's ($(cat "$work/gui.pic"))"
 else
 	report "window:project" FAIL "status $(meta gui status) $(meta gui detail); $(cat "$work/gui.pic" 2>/dev/null) (build/frontend/gui.log)"
 fi

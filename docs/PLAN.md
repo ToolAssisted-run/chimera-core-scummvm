@@ -611,6 +611,30 @@ release check (Escape at frame 300, a click at 485), 1500 frames on each,
 ends on the same last picture, which is also the native reference's,
 320x200, every pixel the same. Nothing else was run on Windows.
 
+## The window's screenshot is in the shape the picture is shown in (2026-12-10)
+
+Since Chimera dbdaf79e (Chimera issue 697, decided by Chimera's owner on
+2026-11-30) the window saves a screenshot in the shape the picture is shown
+in. The core shows a game of 200 lines at 4:3, so testbed's 320x200 picture
+is saved 320x240, and from 2026-12-01 the frontend test's "window:project"
+failed every night ("sizes differ: (320, 200) and (320, 240)"). Neither the
+core nor Chimera was wrong: the test expected the old size.
+
+The test now compares the window's screenshot with the native reference
+shown at 4:3 (tests/compare-pictures.py --shown 4:3): it must be 320x240,
+and each of its rows the reference's row nearest to it, as the window grows
+the picture. Chosen by the contributor: comparing in the shown shape keeps
+the test about what a person gets from the window, rather than setting the
+window to raw pixels for the test. chimera-run's screenshots are still the
+machine's pixels, and its checks are unchanged.
+
+Tested on CI's own pictures of run 48363217964: the window's 320x240
+screenshot passes. Made wrong on purpose, each fails: rows taken from the
+top-left rather than the nearest (30 of 240 lines), one pixel changed (1),
+rows smoothed (108), moved down a row (83), padded instead of grown (159),
+and the shape 16:10 asked for (the size). A picture grown in width: the
+right one passes, one with columns taken from the left fails (99 of 200).
+
 ## Not tried yet (2026-11-03)
 
 - **Windows**, past the one game above: the frontend test's scenario on
