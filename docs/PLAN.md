@@ -635,6 +635,35 @@ rows smoothed (108), moved down a row (83), padded instead of grown (159),
 and the shape 16:10 asked for (the size). A picture grown in width: the
 right one passes, one with columns taken from the left fails (99 of 200).
 
+## A state stored in a Turbo seek is the one stored drawn (2026-12-11)
+
+Chimera's Turbo seek runs frames without drawing them
+(`SetRenderingEnabled(0)`) and stores states on the way, and TAStudio's
+state history check compares those states with states stored on the same
+frames played normally. Here they were not the same bytes: the picture
+handed out (`g_video`, allocated at power-on) and its size (`g_videoW`,
+`g_videoH`) were in memory a state holds, and `compose()` writes them on
+frames drawn only. Every frame drawn writes them again and nothing reads
+them back, so they are now in no state (`ECL_INVISIBLE`; the picture is a
+fixed buffer instead of an allocation). The table of a 16-bit screen's
+colours (`_lut16`) was allocated and filled by `compose()` too, on frames
+drawn only, so it and the format it was made for are now in no state either;
+they follow from the format alone. The drawing switch already was in none.
+A state of Beneath a Steel Sky at frame 1400 (check-release.sh's movie),
+every frame drawn, went from 4,803,145 to 4,549,107 bytes.
+
+The owner decided that every core's test script runs Chimera's check for
+this (user-decided, 2026-12-10). The frontend test's `engine:turbo-states`
+plays testbed's project and compares the states at frames 400, 700 and 1000
+stored drawn and not drawn (`chimera-run --check-turbo-states`, under 2
+seconds). Before the change the published package, on Beneath a Steel Sky,
+named `g_videoW` and `g_videoH` and the picture's memory; with only
+`g_video` put back in the state, broken on purpose, the check failed on
+testbed's project, on the picture's memory (by its address: the symbol
+table does not name it). The colour table's change is not seen by the
+check: neither testbed's project nor Beneath a Steel Sky draws a 16-bit
+screen.
+
 ## Not tried yet (2026-11-03)
 
 - **Windows**, past the one game above: the frontend test's scenario on

@@ -110,8 +110,6 @@ private:
 		int mouseX = 0, mouseY = 0, shakeX = 0, shakeY = 0;
 		bool valid = false;
 	} _shot;
-	uint32 *_lut16 = nullptr;   // a 16-bit game screen's colours, for its format
-	Graphics::PixelFormat _lutFormat;
 };
 
 #endif

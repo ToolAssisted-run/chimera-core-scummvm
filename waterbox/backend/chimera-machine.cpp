@@ -105,8 +105,13 @@ static bool g_capsLock, g_numLock = true;
 
 static int16 g_audio[SCVM_SAMPLES_PER_FRAME * 2];
 static int g_audioCount;
-static uint32 *g_video;
-static int g_videoW = 320, g_videoH = 200;
+// The picture handed out and its size are in no savestate. Chimera's Turbo
+// seek runs frames without drawing them and stores states on the way, and a
+// state stored there must be the same bytes as one stored after the same
+// frames drawn. Every frame drawn writes them again (compose) and nothing
+// reads them back, so they are only output.
+ECL_INVISIBLE static uint32 g_video[SCVM_MAX_W * SCVM_MAX_H];
+ECL_INVISIBLE static int g_videoW = 320, g_videoH = 200;
 
 static ChimeraSaveFileManager *g_saves;
 static Common::String *g_gameZip;
@@ -555,7 +560,6 @@ static void setting(const char *key, char *out, int outsz, const char *dflt) {
 int scvm_init(char *err, int errsz) {
 	g_endReason = new Common::String();
 	g_gameZip = new Common::String();
-	g_video = (uint32 *)calloc((size_t)SCVM_MAX_W * SCVM_MAX_H, 4);
 
 	// the project's clock start: what the sandbox's clock says before any
 	// time has passed (Chimera's --clock-start; the native harness says the same)

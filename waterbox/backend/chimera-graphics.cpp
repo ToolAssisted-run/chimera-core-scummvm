@@ -5,6 +5,8 @@
 #include "common/textconsole.h"
 #include "graphics/pixelformat.h"
 
+#include <emulibc.h>
+
 #include "chimera-gl.h"
 #include "chimera-graphics.h"
 #include "chimera-machine.h"
@@ -21,6 +23,14 @@ ChimeraGraphicsManager::ChimeraGraphicsManager() {
 	initSize(320, 200, nullptr);
 }
 
+/* A 16-bit game screen's colours, for its format, worked out again when the
+ * format changes. In no savestate: compose() makes it on frames drawn only,
+ * and a state stored in a Turbo seek must be the same bytes as one stored
+ * drawn. It follows from the format alone, so a state needs none of it. */
+ECL_INVISIBLE static uint32 g_lut16[65536];
+ECL_INVISIBLE static Graphics::PixelFormat g_lutFormat;
+ECL_INVISIBLE static bool g_lutMade;
+
 ChimeraGraphicsManager::~ChimeraGraphicsManager() {
 	_game.free();
 	_overlay.free();
@@ -28,7 +38,6 @@ ChimeraGraphicsManager::~ChimeraGraphicsManager() {
 	_shot.game.free();
 	_shot.overlay.free();
 	free(_cursorMask);
-	free(_lut16);
 }
 
 /* OpenGL for games: engines that can draw either way ask whether it is
@@ -109,11 +118,10 @@ void ChimeraGraphicsManager::clearOverlay() {
 	for (int i = 0; i < 256; i++)
 		pal[i] = argbOf(_palette + i * 3);
 	const Graphics::PixelFormat &f = _game.format;
-	if (f.bytesPerPixel == 2 && (!_lut16 || _lutFormat != f)) {
-		if (!_lut16)
-			_lut16 = (uint32 *)malloc(65536 * 4);
-		rebuildLut(f, _lut16);
-		_lutFormat = f;
+	if (f.bytesPerPixel == 2 && (!g_lutMade || g_lutFormat != f)) {
+		rebuildLut(f, g_lut16);
+		g_lutFormat = f;
+		g_lutMade = true;
 	}
 	for (int y = 0; y < _overlay.h; y++) {
 		uint32 *o = (uint32 *)_overlay.getBasePtr(0, y);
@@ -124,7 +132,7 @@ void ChimeraGraphicsManager::clearOverlay() {
 			if (f.bytesPerPixel == 1)
 				o[x] = pal[row[sx]];
 			else if (f.bytesPerPixel == 2)
-				o[x] = _lut16[((const uint16 *)row)[sx]];
+				o[x] = g_lut16[((const uint16 *)row)[sx]];
 			else
 				o[x] = toArgb(f, pal, row + sx * f.bytesPerPixel);
 		}
@@ -269,11 +277,10 @@ void ChimeraGraphicsManager::compose(uint32 *out, int maxW, int maxH, int &w, in
 	const int sy = _shot.overlayVisible ? 0 : _shot.shakeY;
 	const Graphics::PixelFormat &f = src.format;
 
-	if (f.bytesPerPixel == 2 && (!_lut16 || _lutFormat != f)) {
-		if (!_lut16)
-			_lut16 = (uint32 *)malloc(65536 * 4);
-		rebuildLut(f, _lut16);
-		_lutFormat = f;
+	if (f.bytesPerPixel == 2 && (!g_lutMade || g_lutFormat != f)) {
+		rebuildLut(f, g_lut16);
+		g_lutFormat = f;
+		g_lutMade = true;
 	}
 	for (int y = 0; y < h; y++) {
 		uint32 *o = out + (size_t)y * w;
@@ -293,7 +300,7 @@ void ChimeraGraphicsManager::compose(uint32 *out, int maxW, int maxH, int &w, in
 			if (f.bytesPerPixel == 1)
 				o[x] = _shot.palette[row[rx]];
 			else if (f.bytesPerPixel == 2)
-				o[x] = _lut16[((const uint16 *)row)[rx]];
+				o[x] = g_lut16[((const uint16 *)row)[rx]];
 			else if (f == kArgb)
 				o[x] = ((const uint32 *)row)[rx] | 0xFF000000u;
 			else
